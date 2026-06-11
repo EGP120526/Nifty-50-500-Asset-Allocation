@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio Dynamic Rebalancing Dashboard</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* UNIVERSAL LAYOUT RESET - FIXES OVERLAPPING & BOUNDARY ISSUES */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      color: white;
+      position: relative;
+      min-height: 100vh;
+      background-color: #0f172a;
+    }
+
+    /* BACKGROUND IMAGE WITH CUSTOM BLUR */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -20px;
+      left: -20px;
+      width: calc(100% + 40px);
+      height: calc(100% + 40px);
+      background: url("https://plus.unsplash.com/premium_photo-1742202420319-e933c71d4495?q=80&w=1170&auto=format&fit=crop") no-repeat center;
+      background-size: cover;
+      filter: blur(6px);
+      z-index: -2;
+    }
+
+    /* LIGHTER & MORE TRANSPARENT TINT OVERLAY */
+    body::after {
+      content: "";
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.45); 
+      z-index: -1;
+      top: 0;
+      left: 0;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+      padding: 30px 20px;
+    }
+
+    h1 {
+      text-align: center;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 25px;
+      font-size: 26px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    /* ULTRA-TRANSPARENT GLASS CARDS */
+    .card {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 30px;
+      border-radius: 16px;
+      margin-bottom: 25px;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    /* FORM GRID & INPUT FIXES */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    /* Prevent text elements from breaking layout alignment */
+    .form-grid > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.25);
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #4ade80;
+      background: rgba(0, 0, 0, 0.45);
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+    }
+
+    /* Hide standard up/down arrows from number input configurations for aesthetics */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    button {
+      margin-top: 15px;
+      width: 100%;
+      padding: 14px;
+      background: #22c55e;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+    }
+
+    button:hover {
+      background: #16a34a;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: white;
+    }
+    
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .section-title {
+      margin-top: 20px;
+      margin-bottom: 5px;
+      color: #4ade80;
+      font-size: 14px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .live-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    /* ERROR ALIGNMENT STYLE */
+    .error-box {
+      display: none;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #f87171;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-top: 15px;
+      text-align: center;
+    }
+
+    /* RESTORED METRICS GRID */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 15px;
+    }
+
+    .metric {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .metric-label { font-size: 11px; color: rgba(255,255,255,0.6); text-transform: uppercase; }
+    .metric-value { font-size: 20px; font-weight: 700; display: block; margin-top: 4px; }
+
+    /* SELECTION SCREEN */
+    .selection-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      max-width: 500px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.9);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .spinner {
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      border-top: 4px solid #22c55e;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    /* RESPONSIVE DESIGN FOR SMALL MOBILE SCREENS */
+    @media (max-width: 768px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid > div { grid-column: span 1 !important; }
+      #results > div { grid-template-columns: 1fr !important; }
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="selectionView" class="selection-container">
+  <div class="card" style="text-align: center; width: 100%;">
+    <h2 style="margin-top: 0;">Rebalancing Condition</h2>
+    <p style="color: rgba(255,255,255,0.7); font-size: 14px; margin-bottom: 25px;">
+      Rebalance automatically whenever index moves ±10%.
+    </p>
+    <button onclick="selectDashboard('nifty50')" style="margin-bottom: 12px;">Nifty 50 Trigger</button>
+    <button class="btn-secondary" onclick="selectDashboard('nifty500')">Nifty 500 Trigger</button>
+  </div>
+</div>
+
+<div id="dashboardView" style="display: none;">
+  <div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <button class="btn-secondary" onclick="goBack()" style="width: auto; margin: 0; padding: 8px 16px; font-size: 13px;">← Back</button>
+      <span id="dashboard-indicator" style="font-weight: 600; color: #4ade80; font-size: 12px; background: rgba(74, 222, 128, 0.1); padding: 6px 15px; border-radius: 20px; border: 1px solid rgba(74, 222, 128, 0.3);">NIFTY 50</span>
+    </div>
+
+    <h1>PORTFOLIO COMPARISON DASHBOARD</h1>
+
+    <div class="card">
+      <div class="form-grid" id="allocationForm">
+        <div style="grid-column: span 2;">
+          <label>Starting Capital (₹)</label>
+          <input type="number" id="portfolio" value="100000" min="1">
+        </div>
+        
+        <div class="section-title" style="grid-column: span 2;">
+          <span>Asset Allocation</span>
+          <span id="assetMixBadge" class="live-badge">Total: 0%</span>
+        </div>
+        <div><label>Equity %</label><input type="number" id="equity" value="60" min="0" max="100"></div>
+        <div><label>Debt %</label><input type="number" id="debt" value="30" min="0" max="100"></div>
+        <div><label>Gold %</label><input type="number" id="gold" value="10" min="0" max="100"></div>
+        <div><label>Cash %</label><input type="number" id="cash" value="0" min="0" max="100"></div>
+        
+        <div class="section-title" style="grid-column: span 2;">
+          <span>Equity Breakdown</span>
+          <span id="equityMixBadge" class="live-badge">Total: 0%</span>
+        </div>
+        <div><label>Nifty 50 %</label><input type="number" id="nifty50" value="50" min="0" max="100"></div>
+        <div><label>Midcap %</label><input type="number" id="midcap" value="30" min="0" max="100"></div>
+        <div style="grid-column: span 2;"><label>Smallcap %</label><input type="number" id="smallcap" value="20" min="0" max="100"></div>
+      </div>
+      
+      <div id="errorAlert" class="error-box"></div>
+
+      <button onclick="calculate()">Simulate Backtest</button>
+    </div>
+
+    <div id="results" style="display:none;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+        
+        <div class="card">
+          <h3 style="margin-top:0">Static Portfolio</h3>
+          <div class="metrics-grid">
+            <div class="metric"><span class="metric-label">Volatility (Std Dev)</span><span class="metric-value" id="s_std"></span></div>
+            <div class="metric"><span class="metric-label">Annual Return</span><span class="metric-value" id="s_rm"></span></div>
+            <div class="metric"><span class="metric-label">Sharpe Ratio</span><span class="metric-value" id="s_sharpe"></span></div>
+            <div class="metric"><span class="metric-label">Treynor Ratio</span><span class="metric-value" id="s_treynor"></span></div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <h3 style="margin-top:0">Dynamic Portfolio</h3>
+          <div class="metrics-grid">
+            <div class="metric"><span class="metric-label">Volatility (Std Dev)</span><span class="metric-value" id="d_std"></span></div>
+            <div class="metric"><span class="metric-label">Annual Return</span><span class="metric-value" id="d_rm"></span></div>
+            <div class="metric"><span class="metric-label">Sharpe Ratio</span><span class="metric-value" id="d_sharpe"></span></div>
+            <div class="metric"><span class="metric-label">Treynor Ratio</span><span class="metric-value" id="d_treynor"></span></div>
+          </div>
+        </div>
+
+      </div>
+      <div class="card"><canvas id="barChart" style="max-height: 350px;"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div id="loader"><div class="spinner"></div></div>
+
+<script>
+let chart;
+let selectedUrl = "";
+
+function updateLiveTrackers() {
+  const eq = parseFloat(document.getElementById("equity").value) || 0;
+  const de = parseFloat(document.getElementById("debt").value) || 0;
+  const go = parseFloat(document.getElementById("gold").value) || 0;
+  const ca = parseFloat(document.getElementById("cash").value) || 0;
+  
+  const n50 = parseFloat(document.getElementById("nifty50").value) || 0;
+  const mid = parseFloat(document.getElementById("midcap").value) || 0;
+  const sma = parseFloat(document.getElementById("smallcap").value) || 0;
+
+  const totalAsset = eq + de + go + ca;
+  const totalEquity = n50 + mid + sma;
+
+  const assetBadge = document.getElementById("assetMixBadge");
+  assetBadge.innerText = `Total: ${totalAsset}%`;
+  if (Math.abs(totalAsset - 100) < 0.01 && eq >= 0 && de >= 0 && go >= 0 && ca >= 0) {
+    assetBadge.style.background = "rgba(74, 222, 128, 0.2)";
+    assetBadge.style.color = "#4ade80";
+  } else {
+    assetBadge.style.background = "rgba(239, 68, 68, 0.2)";
+    assetBadge.style.color = "#f87171";
+  }
+
+  const equityBadge = document.getElementById("equityMixBadge");
+  equityBadge.innerText = `Total: ${totalEquity}%`;
+  if (Math.abs(totalEquity - 100) < 0.01 && n50 >= 0 && mid >= 0 && sma >= 0) {
+    equityBadge.style.background = "rgba(74, 222, 128, 0.2)";
+    equityBadge.style.color = "#4ade80";
+  } else {
+    equityBadge.style.background = "rgba(239, 68, 68, 0.2)";
+    equityBadge.style.color = "#f87171";
+  }
+}
+
+document.getElementById("allocationForm").addEventListener("input", updateLiveTrackers);
+
+function selectDashboard(type) {
+  selectedUrl = (type === 'nifty50') 
+    ? "https://script.google.com/macros/s/AKfycbxqwd0mpo2pxjhoVK8PBnwsPfJQ8bH5Qx0jd9qwUSC8jjg8GHXbzGE_iQZFgdVVjWsI0g/exec"
+    : "https://script.google.com/macros/s/AKfycbxo-KQIjtx_ITSYoXroxfn_4wFq6ge0ogRlIbq2xZUNozgKFIVSLIv2DRRWMcI3wv9t6g/exec";
+  
+  document.getElementById("dashboard-indicator").innerText = type.toUpperCase();
+  document.getElementById("selectionView").style.display = "none";
+  document.getElementById("dashboardView").style.display = "block";
+  updateLiveTrackers(); 
+}
+
+function goBack() {
+  document.getElementById("selectionView").style.display = "flex";
+  document.getElementById("dashboardView").style.display = "none";
+}
+
+function calculate() {
+  const errorAlert = document.getElementById("errorAlert");
+  errorAlert.style.display = "none"; 
+  
+  const rawPortfolio = parseFloat(document.getElementById("portfolio").value) || 0;
+  const rawEquity = parseFloat(document.getElementById("equity").value) || 0;
+  const rawDebt = parseFloat(document.getElementById("debt").value) || 0;
+  const rawGold = parseFloat(document.getElementById("gold").value) || 0;
+  const rawCash = parseFloat(document.getElementById("cash").value) || 0;
+
+  const rawNifty50 = parseFloat(document.getElementById("nifty50").value) || 0;
+  const rawMidcap = parseFloat(document.getElementById("midcap").value) || 0;
+  const rawSmallcap = parseFloat(document.getElementById("smallcap").value) || 0;
+
+  /* 1. NEGATIVE & BOUNDARY GUARDRAILS */
+  if (rawPortfolio <= 0) {
+    errorAlert.innerText = `⚠️ Starting Capital must be a positive number greater than 0!`;
+    errorAlert.style.display = "block";
+    return;
+  }
+
+  if (rawEquity < 0 || rawDebt < 0 || rawGold < 0 || rawCash < 0 || 
+      rawNifty50 < 0 || rawMidcap < 0 || rawSmallcap < 0) {
+    errorAlert.innerText = `⚠️ Negative values are not permitted! All allocations must be 0% or higher.`;
+    errorAlert.style.display = "block";
+    return;
+  }
+
+  if (rawEquity > 100 || rawDebt > 100 || rawGold > 100 || rawCash > 100 || 
+      rawNifty50 > 100 || rawMidcap > 100 || rawSmallcap > 100) {
+    errorAlert.innerText = `⚠️ Individual metrics cannot exceed 100%!`;
+    errorAlert.style.display = "block";
+    return;
+  }
+
+  /* 2. SUM TOTAL CHECKERS */
+  const totalAssetMix = rawEquity + rawDebt + rawGold + rawCash;
+  if (Math.abs(totalAssetMix - 100) > 0.01) {
+    errorAlert.innerText = `⚠️ Asset Allocation must sum to exactly 100%! Current total: ${totalAssetMix}%`;
+    errorAlert.style.display = "block";
+    return;
+  }
+
+  const totalEquityBreakdown = rawNifty50 + rawMidcap + rawSmallcap;
+  if (Math.abs(totalEquityBreakdown - 100) > 0.01) {
+    errorAlert.innerText = `⚠️ Equity Breakdown weights must sum to exactly 100%! Current total: ${totalEquityBreakdown}%`;
+    errorAlert.style.display = "block";
+    return;
+  }
+
+  document.getElementById("loader").style.display = "flex";
+  
+  const pVal = rawPortfolio;
+  const eqVal = rawEquity / 100;
+  const deVal = rawDebt / 100;
+  const goVal = rawGold / 100;
+  const caVal = rawCash / 100;
+  const n50Val = rawNifty50 / 100;
+  const midVal = rawMidcap / 100;
+  const smaVal = rawSmallcap / 100;
+
+  fetch(selectedUrl, {
+    method: "POST",
+    body: JSON.stringify({
+      nifty50: n50Val, midcap: midVal, smallcap: smaVal,
+      equity: eqVal, debt: deVal, gold: goVal, cash: caVal, portfolio: pVal
+    })
+  })
+  .then(res => {
+    if (!res.ok) throw new Error("Server returned an error status");
+    return res.json();
+  })
+  .then(data => {
+    const pct = v => (Number(v)*100).toFixed(2) + "%";
+    const dec = v => Number(v).toFixed(2);
+
+    document.getElementById("s_std").innerText = pct(data.static.stdDev); 
+    document.getElementById("s_rm").innerText = pct(data.static.rm);
+    document.getElementById("s_sharpe").innerText = dec(data.static.sharpe); 
+    document.getElementById("s_treynor").innerText = dec(data.static.treynor);
+
+    document.getElementById("d_std").innerText = pct(data.dynamic.stdDev); 
+    document.getElementById("d_rm").innerText = pct(data.dynamic.rm);
+    document.getElementById("d_sharpe").innerText = dec(data.dynamic.sharpe); 
+    document.getElementById("d_treynor").innerText = dec(data.dynamic.treynor);
+
+    if (chart) chart.destroy();
+    chart = new Chart(document.getElementById("barChart"), {
+      type: 'bar',
+      data: {
+        labels: ["Std Dev", "Annual Return", "Sharpe", "Treynor"],
+        datasets: [
+          { label: "Static", data: [data.static.stdDev, data.static.rm, data.static.sharpe, data.static.treynor], backgroundColor: "rgba(255,255,255,0.2)" },
+          { label: "Dynamic", data: [data.dynamic.stdDev, data.dynamic.rm, data.dynamic.sharpe, data.dynamic.treynor], backgroundColor: "#22c55e" }
+        ]
+      },
+      options: { 
+        plugins: { legend: { labels: { color: "#fff" } } },
+        scales: { y: { ticks: { color: "#ccc" }, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { ticks: { color: "#ccc" } } }
+      }
+    });
+
+    document.getElementById("loader").style.display = "none";
+    document.getElementById("results").style.display = "block";
+  })
+  .catch(err => {
+    document.getElementById("loader").style.display = "none";
+    errorAlert.innerText = `⚠️ Simulation Failed: Unable to fetch dashboard computations. Please verify connection metrics or try again.`;
+    errorAlert.style.display = "block";
+    console.error("Fetch Exception:", err);
+  });
+}
+</script>
+</body>
+</html>
